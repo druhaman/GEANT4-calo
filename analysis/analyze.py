@@ -3,11 +3,12 @@
 analyze.py — обработка результатов моделирования и заполнение таблиц задания.
 
 Читает CSV-файлы, которые пишет программа calo (каталог out/), и строит:
-  * пункт 1: энерговыделение по слоям (E* — положение максимума распределения);
+  * пункт 1: максимальное энерговыделение по слоям среди всех событий и гистограммы;
   * пункт 2: спектры полного сигнала, фит гауссом N(E; Ns, E*, sigma), R = sigma/E*;
   * пункт 3: линейность отклика E*(E).
 Результат: RESULTS.html (отчёт с таблицами), RESULTS.md, task1_table.png —
-task3_table.png (таблицы), task2_spectra.png и task3_linearity.png (графики).
+task3_table.png (таблицы), task1_layers.png, task1_all_layers.png,
+task2_spectra.png и task3_linearity.png (графики).
 
 Запуск (из каталога сборки, где лежит out/):
     python3 ../analysis/analyze.py            # данные из ./out, результат в ./results
@@ -176,8 +177,9 @@ def main():
     os.makedirs(a.res, exist_ok=True)
     md = ["# Результаты моделирования сэмплинг-калориметра\n"]
     md.append("Сигнал калориметра = энергия, выделенная в сцинтилляторах (PbWO4). "
-              "Все энергии в ГэВ. E* — положение максимума распределения "
-              "(фит гауссом вокруг пика), σ — ширина гаусса, R = σ/E*.\n")
+              "Все энергии в ГэВ. E_max в пункте 1 — наибольшее энерговыделение "
+              "среди всех событий. В пунктах 2 и 3 E* — центр гауссова фита пика; "
+              "σ — ширина гаусса, R = σ/E*.\n")
 
     # ======================= Пункт 1 =======================================
     md.append("## 1. Энерговыделение в слоях (геометрия 1, 15 ГэВ)\n")
@@ -186,15 +188,62 @@ def main():
     for p in PARTICLES:
         d = load(a.data, f"g1_{p}_15GeV")
         t1[p] = d
-    md.append("| № слоя | E*_e, ГэВ | E*_π, ГэВ |")
+    md.append("E_max — максимальная энергия, выделенная в PbWO4 данного слоя за одно событие, "
+              "среди всех событий соответствующей частицы. Фит и отбор событий не применяются.\n")
+    md.append("| № слоя | E_max_e, ГэВ | E_max_π, ГэВ |")
     md.append("|---|---|---|")
     for i in range(NLAYERS):
         row = [str(i)]
         for p in PARTICLES:
-            Es, *_ = fit_peak(t1[p][f"Esci{i}"], nbins=100, window=1.0)
-            row.append(f"{Es:.4f}")
+            maximum = np.max(t1[p][f"Esci{i}"])
+            row.append(f"{maximum:.4f}")
         md.append("| " + " | ".join(row) + " |")
     md.append("")
+
+    # Общие бины для e- и pi- в каждом слое; полный диапазон, включая нули и максимум.
+    fig, axes = plt.subplots(2, 5, figsize=(19, 7.5))
+    for i, ax in enumerate(axes.flat):
+        upper = max(float(np.max(t1[p][f"Esci{i}"])) for p in PARTICLES)
+        bins = np.linspace(0, upper if upper > 0 else 1, 101)
+        for p, lab in PARTICLES.items():
+            ax.hist(t1[p][f"Esci{i}"], bins=bins, histtype="step", linewidth=1.2,
+                    label=f"${lab}$")
+        ax.set(title=f"Слой {i}", xlabel="Энерговыделение в PbWO₄, ГэВ",
+               ylabel="Число событий", yscale="log")
+        ax.grid(alpha=.25)
+        ax.legend(fontsize=9)
+    counts = "; ".join(f"{p}: {len(t1[p]['Esci'])} событий" for p in PARTICLES)
+    fig.suptitle(f"Геометрия 1, 15 ГэВ. Все события без отбора и фита\n{counts}")
+    fig.tight_layout()
+    fig.savefig(os.path.join(a.res, "task1_layers.png"), dpi=160)
+    plt.close(fig)
+    md.append("Гистограммы показывают все события, включая нулевое энерговыделение, "
+              "отдельно для каждого слоя и типа частицы. По оси Y — число событий "
+              "в логарифмическом масштабе; для каждой пары распределений используются "
+              "100 общих бинов от нуля до максимума обеих выборок.\n")
+    md.append("![Распределения энерговыделения по слоям](task1_layers.png)\n")
+
+    # Одна общая выборка значений «событие — слой» для каждого типа частицы.
+    pooled = {p: np.concatenate([t1[p][f"Esci{i}"] for i in range(NLAYERS)])
+              for p in PARTICLES}
+    upper = max(float(np.max(values)) for values in pooled.values())
+    bins = np.linspace(0, upper if upper > 0 else 1, 101)
+    fig, ax = plt.subplots(figsize=(10, 5.5))
+    for p, lab in PARTICLES.items():
+        ax.hist(pooled[p], bins=bins, histtype="step", linewidth=1.4,
+                label=f"${lab}$: {len(pooled[p])} значений")
+    ax.set(title="Геометрия 1, 15 ГэВ. Все события и все активные слои",
+           xlabel="Энерговыделение в одной пластине PbWO₄, ГэВ",
+           ylabel="Число значений «событие — слой»", yscale="log")
+    ax.grid(alpha=.25)
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(os.path.join(a.res, "task1_all_layers.png"), dpi=160)
+    plt.close(fig)
+    md.append("Общая гистограмма объединяет энерговыделения во всех 10 активных слоях "
+              "для всех событий отдельно для электронов и пионов. Каждое событие "
+              "даёт 10 значений «событие — слой»; нулевые значения также включены.\n")
+    md.append("![Общее распределение по всем активным слоям](task1_all_layers.png)\n")
 
     # ======================= Пункт 2 =======================================
     md.append("## 2. Сигналы в калориметре, разрешение\n")
