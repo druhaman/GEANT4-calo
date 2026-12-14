@@ -4,8 +4,8 @@ analyze.py — обработка результатов моделирован�
 
 Читает CSV-файлы, которые пишет программа calo (каталог out/), и строит:
   * пункт 1: максимальное энерговыделение по слоям среди всех событий и гистограммы;
-  * пункт 2: спектры полного сигнала и максимальная энергия события;
-  * пункт 3: зависимость максимального отклика от энергии пучка, без фитов.
+  * пункт 2: гауссовы пики полного сигнала и разрешение sigma/E*;
+  * пункт 3: зависимость центра гауссианы E* от энергии пучка.
 Результат: RESULTS.html (отчёт с таблицами), RESULTS.md, task1_table.png —
 task3_table.png (таблицы), task1_layers.png, task1_all_layers.png,
 task2_spectra.png и task3_linearity.png (графики).
@@ -19,12 +19,14 @@ import glob
 import os
 import html
 import re
+import json
 
 import matplotlib
 
 matplotlib.use("Agg")  # рисуем в файлы, без окна
 import matplotlib.pyplot as plt
 import numpy as np
+from scipy.optimize import curve_fit
 
 NLAYERS = 10
 PARTICLES = {"e-": "e^-", "pi-": r"\pi^-"}
@@ -53,6 +55,51 @@ def load(data_dir, name):
 
 
 # ----------------------------------------------------------------------------
+def gauss(energy, area, mean, sigma):
+    return area / (np.sqrt(2*np.pi)*sigma) * np.exp(-0.5*((energy-mean)/sigma)**2)
+
+
+def fit_peak(values, particle):
+    """Local Gaussian shower-peak fit. The histogram always retains all events.
+
+    For pi-, retain the previous empirical lower fit bound 3*Q3% to separate
+    the narrow MIP peak. It defines a fit region, not a truth classification.
+    """
+    values = np.asarray(values)
+    lower = float(3*np.percentile(values, 3)) if particle == "pi-" else 0.0
+    selected = values[values > lower] if particle == "pi-" else values
+    if len(selected) < 20 or not np.isfinite(selected).all():
+        raise ValueError(f"Недостаточно корректных событий для фита {particle}: {len(selected)}")
+    lo, hi = np.percentile(selected, [0.5, 99.5])
+    if hi <= lo:
+        raise ValueError(f"Нулевой диапазон распределения {particle}")
+    counts, edges = np.histogram(selected, bins=80, range=(lo, hi))
+    centers = (edges[1:]+edges[:-1])/2
+    width = float(edges[1]-edges[0])
+    initial_mean = float(centers[np.argmax(np.convolve(counts, np.ones(5)/5, mode="same"))])
+    min_sigma = max(width/10, 1e-9)
+    parameters = np.array([len(selected)*width, initial_mean,
+                           np.clip(np.std(selected), min_sigma*2, hi-lo)])
+    for _ in range(5):
+        mask = ((centers > parameters[1]-2*parameters[2]) &
+                (centers < parameters[1]+2*parameters[2]) & (counts > 0))
+        if mask.sum() < 4:
+            raise ValueError(f"Недостаточно заполненных бинов для гауссова фита {particle}")
+        parameters, covariance = curve_fit(
+            gauss, centers[mask], counts[mask], p0=parameters,
+            sigma=np.sqrt(counts[mask]), absolute_sigma=True,
+            bounds=([0, lo, min_sigma], [np.inf, hi, hi-lo]),
+            maxfev=20000, x_scale="jac")
+    area, mean, sigma = map(float, parameters)
+    if not np.isfinite(covariance).all():
+        raise ValueError(f"Не определена ковариация гауссова фита {particle}")
+    return dict(mean=mean, sigma=sigma, resolution=sigma/mean, area=area,
+                mean_error=float(np.sqrt(covariance[1, 1])), bin_width=width,
+                lower_fit_bound=lower, fit_low=float(max(lo, mean-2*sigma)),
+                fit_high=float(min(hi, mean+2*sigma)), events_total=len(values),
+                events_above_fit_bound=len(selected))
+
+
 def write_visual_report(markdown, result_dir):
     """HTML с настоящими таблицами и отдельные PNG для вставки в отчёт."""
     lines = "\n".join(markdown).splitlines()
@@ -139,8 +186,10 @@ def main():
     os.makedirs(a.res, exist_ok=True)
     md = ["# Результаты моделирования сэмплинг-калориметра\n"]
     md.append("Сигнал калориметра = энергия, выделенная в сцинтилляторах (PbWO4). "
-              "Все энергии в ГэВ. E_max — наибольшее энерговыделение за одно событие "
-              "среди всех событий соответствующей выборки. Фиты и отбор событий не применяются.\n")
+              "Все энергии в ГэВ. В пункте 1 E_max — максимальное энерговыделение "
+              "среди событий. " + ("" if a.task1_only else
+              "В пунктах 2 и 3 E* — среднее значение гауссианы (центр фита), "
+              "σ — её ширина. Разрешение R = σ/E*: в формуле задания принято ΔE = σ. ") + "\n")
 
     # ======================= Пункт 1 =======================================
     md.append("## 1. Энерговыделение в слоях (геометрия 1, 15 ГэВ)\n")
@@ -211,52 +260,73 @@ def main():
         return
 
     # ======================= Пункт 2 =======================================
-    md.append("## 2. Максимальный полный сигнал в калориметре\n")
+    md.append("## 2. Сигналы в калориметре и разрешение\n")
     md.append("Геометрия 1: 2 см Fe + 5 мм PbWO4; геометрия 2: 5 см Fe + 1 см PbWO4 "
               "(в обоих случаях 10 слоёв). Сигнал — сумма по всем сцинтилляторам. "
-              "E_max — максимум этого суммарного сигнала среди всех событий. "
-              "Гистограммы включают все события, включая MIP-подобные и нулевые сигналы.\n")
-    md.append("| Геометрия | E пучка, ГэВ | E_max_e, ГэВ | E_max_π, ГэВ |")
-    md.append("|---|---|---|---|")
+              "E* и σ определяются гауссовым фитом пика; R = σ/E*. "
+              "На гистограммах показаны все события. Фит выполняется локально в окне "
+              "E* ± 2σ. Для пионной ливневой части применяется прежняя эмпирическая "
+              "нижняя граница области фита 3 × Q3%, отмеченная на графиках. "
+              "Это выбранная методика выделения области фита, не заданный в PDF "
+              "критерий отсутствия ядерного взаимодействия.\n")
+    md.append("| Геометрия | E пучка, ГэВ | E*_e, ГэВ | E*_π, ГэВ | R_e | R_π | σ_e, ГэВ | σ_π, ГэВ |")
+    md.append("|---|---|---|---|---|---|---|---|")
+    samples_cache = {("g1", p, 15): t1[p]["Esci"] for p in PARTICLES}
+    fits = {}
+
+    def get_sample_and_fit(g, p, energy):
+        key = (g, p, energy)
+        if key not in samples_cache:
+            samples_cache[key] = load(a.data, f"{g}_{p}_{energy}GeV")["Esci"]
+        if key not in fits:
+            fits[key] = fit_peak(samples_cache[key], p)
+        return samples_cache[key], fits[key]
     fig, axs = plt.subplots(2, 4, figsize=(18, 7.5))
     k = 0
     for g in ("g1", "g2"):
         for E in (15, 30):
-            samples = {p: load(a.data, f"{g}_{p}_{E}GeV")["Esci"] for p in PARTICLES}
-            maxima = {p: float(np.max(x)) for p, x in samples.items()}
-            upper = max(maxima.values())
+            samples = {p: get_sample_and_fit(g, p, E) for p in PARTICLES}
+            upper = max(float(np.max(x)) for x, _ in samples.values())
             bins = np.linspace(0, upper if upper > 0 else 1, 81)
             for j, (p, lab) in enumerate(PARTICLES.items()):
-                x = samples[p]
+                x, fitted = samples[p]
                 ax = axs[j, k]
                 ax.hist(x, bins=bins, histtype="step", label=f"Все события: {len(x)}")
-                ax.axvline(maxima[p], color="r", ls="--", label=f"E_max={maxima[p]:.3f} ГэВ")
+                xx = np.linspace(fitted["fit_low"], fitted["fit_high"], 250)
+                yy = gauss(xx, fitted["area"], fitted["mean"], fitted["sigma"])
+                # Fit and displayed histogram use different bin widths.
+                yy *= (bins[1]-bins[0])/fitted["bin_width"]
+                ax.plot(xx, yy, "r-", label=f"E*={fitted['mean']:.3f}\nσ={fitted['sigma']:.3f}\nR={fitted['resolution']:.4f}")
+                if p == "pi-":
+                    ax.axvline(fitted["lower_fit_bound"], color="gray", ls=":", label="Нижняя граница фита")
                 ax.set_title(f"Геом. {g[1]}, ${lab}$, {E} ГэВ")
                 ax.set(xlabel="Суммарное энерговыделение в PbWO₄, ГэВ",
                        ylabel="Число событий", yscale="log")
                 ax.grid(alpha=.25)
                 ax.legend(fontsize=8)
             k += 1
-            md.append(f"| {g[1]} | {E} | {maxima['e-']:.3f} | {maxima['pi-']:.3f} |")
+            e_fit, pi_fit = samples["e-"][1], samples["pi-"][1]
+            md.append(f"| {g[1]} | {E} | {e_fit['mean']:.3f} | {pi_fit['mean']:.3f} "
+                      f"| {e_fit['resolution']:.4f} | {pi_fit['resolution']:.4f} "
+                      f"| {e_fit['sigma']:.3f} | {pi_fit['sigma']:.3f} |")
     fig.tight_layout(); fig.savefig(os.path.join(a.res, "task2_spectra.png"), dpi=110); plt.close(fig)
     md.append("")
     md.append("![Спектры](task2_spectra.png)\n")
 
     # ======================= Пункт 3 =======================================
-    md.append("## 3. Зависимость максимального отклика от энергии (геометрия 1)\n")
-    md.append("Для каждой энергии пучка E_max — максимальный суммарный сигнал "
-              "всех активных слоёв среди всех событий. Точки соединены для наглядности; "
-              "аппроксимация не выполняется.\n")
-    md.append("| Энергия E, ГэВ | E_max_e, ГэВ | E_max_π, ГэВ |")
+    md.append("## 3. Линейность отклика (геометрия 1)\n")
+    md.append("Для каждой энергии пучка показано среднее гауссианы E*, "
+              "полученное тем же методом, что в пункте 2. Для 15 и 30 ГэВ "
+              "используются те же результаты фитов. Точки соединены для наглядности.\n")
+    md.append("| Энергия E, ГэВ | E*_e, ГэВ | E*_π, ГэВ |")
     md.append("|---|---|---|")
     lin = {p: [] for p in PARTICLES}
     for E in ENERGIES:
         r = []
         for p in PARTICLES:
-            x = load(a.data, f"g1_{p}_{E}GeV")["Esci"]
-            maximum = float(np.max(x))
-            lin[p].append(maximum)
-            r.append(maximum)
+            _, fitted = get_sample_and_fit("g1", p, E)
+            lin[p].append(fitted["mean"])
+            r.append(fitted["mean"])
         md.append(f"| {E} | {r[0]:.3f} | {r[1]:.3f} |")
     md.append("")
     fig, ax = plt.subplots(1, 2, figsize=(11, 4))
@@ -265,12 +335,16 @@ def main():
         y = np.array(lin[p])
         ax[0].plot(Earr, y, "o-", label=f"${lab}$")
         ax[1].plot(Earr, y / Earr, "o-", label=f"${lab}$")
-    ax[0].set(xlabel="E пучка, ГэВ", ylabel="E_max, ГэВ", title="Максимальный отклик")
-    ax[1].set(xlabel="E пучка, ГэВ", ylabel="E_max / E", title="Отношение максимального сигнала к энергии пучка")
+    ax[0].set(xlabel="E пучка, ГэВ", ylabel="E*, ГэВ", title="Линейность отклика: центр гауссианы")
+    ax[1].set(xlabel="E пучка, ГэВ", ylabel="E* / E", title="Относительный отклик")
     for x in ax:
         x.legend(); x.grid(alpha=.3)
     fig.tight_layout(); fig.savefig(os.path.join(a.res, "task3_linearity.png"), dpi=120); plt.close(fig)
-    md.append("\n![Максимальный отклик](task3_linearity.png)\n")
+    md.append("\n![Линейность отклика](task3_linearity.png)\n")
+
+    with open(os.path.join(a.res, "fit_results.json"), "w", encoding="utf-8") as stream:
+        json.dump({f"{g}_{p}_{energy}GeV": fitted for (g, p, energy), fitted in fits.items()},
+                  stream, ensure_ascii=False, indent=2, allow_nan=False)
 
     save_report(md, a.res)
 

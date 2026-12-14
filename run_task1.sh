@@ -9,7 +9,7 @@ if [[ $# -gt 1 || ! $NEV =~ ^[1-9][0-9]*$ ]]; then
 fi
 export BUILD_DIR=${BUILD_DIR:-"$SRC/build-task1"}
 source "$SRC/setup_env.sh"
-python3 -c 'import numpy, matplotlib'
+python3 -c 'import numpy, scipy, matplotlib'
 bash "$SRC/build.sh"
 source "$BUILD/runtime-env.sh"
 cd "$BUILD"
