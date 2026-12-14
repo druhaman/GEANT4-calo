@@ -9,8 +9,8 @@ if [[ $# -gt 1 || ! $NEV =~ ^[1-9][0-9]*$ ]]; then
 fi
 source "$SRC/setup_env.sh"
 # Проверяем анализ до длительного моделирования.
-python3 -c 'import numpy, scipy, matplotlib' || {
-  echo "Для анализа нужны Python 3, numpy, scipy и matplotlib (см. GUIDE_RU.md)." >&2
+python3 -c 'import numpy, matplotlib' || {
+  echo "Для анализа нужны Python 3, numpy и matplotlib (см. GUIDE_RU.md)." >&2
   exit 1
 }
 bash "$SRC/build.sh"
