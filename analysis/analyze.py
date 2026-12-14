@@ -233,27 +233,26 @@ def main():
               "100 общих бинов от нуля до максимума обеих выборок.\n")
     md.append("![Распределения энерговыделения по слоям](task1_layers.png)\n")
 
-    # Одна общая выборка значений «событие — слой» для каждого типа частицы.
-    pooled = {p: np.concatenate([t1[p][f"Esci{i}"] for i in range(NLAYERS)])
-              for p in PARTICLES}
-    upper = max(float(np.max(values)) for values in pooled.values())
+    # Esci уже содержит сумму по десяти активным слоям внутри каждого события.
+    total_signals = {p: t1[p]["Esci"] for p in PARTICLES}
+    upper = max(float(np.max(values)) for values in total_signals.values())
     bins = np.linspace(0, upper if upper > 0 else 1, 101)
     fig, ax = plt.subplots(figsize=(10, 5.5))
     for p, lab in PARTICLES.items():
-        ax.hist(pooled[p], bins=bins, histtype="step", linewidth=1.4,
-                label=f"${lab}$: {len(pooled[p])} значений")
-    ax.set(title="Геометрия 1, 15 ГэВ. Все события и все активные слои",
-           xlabel="Энерговыделение в одной пластине PbWO₄, ГэВ",
-           ylabel="Число значений «событие — слой»", yscale="log")
+        ax.hist(total_signals[p], bins=bins, histtype="step", linewidth=1.4,
+                label=f"${lab}$: {len(total_signals[p])} событий")
+    ax.set(title="Геометрия 1, 15 ГэВ. Суммарный сигнал калориметра за событие",
+           xlabel="Суммарное энерговыделение в PbWO₄, ГэВ",
+           ylabel="Число событий", yscale="log")
     ax.grid(alpha=.25)
     ax.legend()
     fig.tight_layout()
     fig.savefig(os.path.join(a.res, "task1_all_layers.png"), dpi=160)
     plt.close(fig)
-    md.append("Общая гистограмма объединяет энерговыделения во всех 10 активных слоях "
-              "для всех событий отдельно для электронов и пионов. Каждое событие "
-              "даёт 10 значений «событие — слой»; нулевые значения также включены.\n")
-    md.append("![Общее распределение по всем активным слоям](task1_all_layers.png)\n")
+    md.append("Общая гистограмма показывает суммарный сигнал калориметра за событие: "
+              "сумму энерговыделений в 10 активных слоях PbWO4. Каждое событие "
+              "даёт ровно одно значение; нулевые сигналы также включены.\n")
+    md.append("![Распределение суммарного сигнала за событие](task1_all_layers.png)\n")
 
     if a.task1_only:
         save_report(md, a.res)
