@@ -1,0 +1,11 @@
+# run_one.mac — вспомогательный: один запуск e- и один pi- при энергии {E} ГэВ
+# в текущей геометрии {geom}. Вызывается через /control/foreach.
+/gun/energy {E} GeV
+
+/gun/particle e-
+/analysis/setFileName out/{geom}_e-_{E}GeV
+/run/beamOn {nev}
+
+/gun/particle pi-
+/analysis/setFileName out/{geom}_pi-_{E}GeV
+/run/beamOn {nev}

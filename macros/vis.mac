@@ -1,0 +1,33 @@
+# =====================================================================
+#  vis.mac — интерактивный режим: 3D-картинка калориметра и ливня.
+#  Запускается автоматически командой ./calo (без аргументов).
+#  В окне Qt внизу есть строка "Session:" — туда можно вводить команды,
+#  например:  /run/beamOn 1      /gun/particle pi-      /gun/energy 30 GeV
+# =====================================================================
+/run/numberOfThreads 1
+/run/initialize
+
+# /vis/open без параметров выбирает лучший доступный драйвер (OpenGL/TSG)
+/vis/open
+/vis/viewer/set/autoRefresh false
+/vis/verbose errors
+/vis/drawVolume
+/vis/viewer/set/viewpointThetaPhi 60 30 deg
+/vis/viewer/set/style surface
+/vis/viewer/set/hiddenMarker true
+/vis/viewer/zoom 1.4
+/vis/scene/add/axes 0 0 0 10 cm
+/vis/scene/add/scale 5 cm
+
+# Траектории: цвет по заряду (красный -, зелёный 0, синий +)
+/vis/scene/add/trajectories smooth
+/vis/modeling/trajectories/create/drawByCharge
+/vis/modeling/trajectories/drawByCharge-0/default/setDrawStepPts false
+/vis/scene/endOfEventAction accumulate 5
+
+/vis/viewer/set/autoRefresh true
+/vis/verbose warnings
+
+/gun/particle e-
+/gun/energy 15 GeV
+/run/beamOn 1

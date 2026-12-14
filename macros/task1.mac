@@ -1,0 +1,17 @@
+# =====================================================================
+#  task1.mac — пункты 1 и 3 задания (геометрия 1: 2 см Fe + 5 мм PbWO4).
+#  Пучки e- и pi- с энергиями 10, 15, 20, 25, 30, 35 ГэВ.
+#  Файлы: out/g1_<частица>_<E>GeV_nt_calo_t*.csv
+#  Пункт 1 использует только 15 ГэВ, пункт 3 — все энергии.
+# =====================================================================
+/control/verbose 2
+/run/initialize
+/control/alias nev 2000
+/run/printProgress 500
+
+/calo/absThickness 2 cm
+/calo/scintThickness 0.5 cm
+/run/reinitializeGeometry
+
+/control/alias geom g1
+/control/foreach run_one.mac E "10 15 20 25 30 35"

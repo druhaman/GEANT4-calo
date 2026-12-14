@@ -1,0 +1,7 @@
+* text=auto
+*.sh text eol=lf
+*.sh.example text eol=lf
+*.mac text eol=lf
+*.py text eol=lf
+CMakeLists.txt text eol=lf
+*.png binary

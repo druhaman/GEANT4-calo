@@ -1,0 +1,13 @@
+# test.mac — быстрая проверка, что всё работает (по 200 событий e- и pi-)
+/control/verbose 2
+/run/initialize
+/run/printProgress 100
+/gun/energy 15 GeV
+
+/gun/particle e-
+/analysis/setFileName out/test_e-
+/run/beamOn 200
+
+/gun/particle pi-
+/analysis/setFileName out/test_pi-
+/run/beamOn 200

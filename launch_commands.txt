@@ -1,0 +1,51 @@
+КОМАНДЫ ДЛЯ ЗАПУСКА SamplingCalo (Linux или WSL)
+================================================
+Подробная инструкция и устранение ошибки libG4digits_hits.so: GUIDE_RU.md.
+На учебном ПК с Linux WSL не нужен.
+
+БЫСТРЫЙ СТАРТ ПОСЛЕ GIT CLONE ИЛИ РАСПАКОВКИ АРХИВА
+-------------------------------------------------
+Откройте папку SamplingCalo и выполните:
+   bash build.sh
+   bash run.sh test.mac -t 2
+При установленном Geant4 11 и инструментах сборки этого достаточно.
+Создать архив без сборки/результатов: python3 tools/package_source.py
+Подробнее: README.md.
+
+1. Если Geant4 не найден автоматически, подключить установленный на ЭТОМ ПК Geant4:
+   source /реальный/путь/geant4-install/bin/geant4.sh
+   Либо активировать своё Conda/Micromamba-окружение с Geant4.
+   Путь выше — пример, а не готовая команда с универсальным путём.
+
+2. Перейти в папку исходников:
+   cd ~/Desktop/GEANT4/SamplingCalo
+   В WSL текущего домашнего ПК: cd /mnt/f/GEANT4/SamplingCalo
+
+3. Проверка сборки и запуска (по 200 событий e- и pi-):
+   bash run.sh test.mac -t 2
+
+4. Все расчёты и отчёт (по 2000 событий на точку):
+   bash run_all.sh 2000
+   Готовый отчёт: results/RESULTS.html (открыть браузером).
+   Таблицы для вставки: results/task1_table.png, task2_table.png, task3_table.png.
+   Markdown: results/RESULTS.md.
+   Полные журналы: build-local/task1.log и build-local/task2.log.
+
+5. Визуализация:
+   bash run.sh
+
+6. Отдельный расчёт:
+   bash run.sh task1.mac -t 4
+   bash run.sh task2.mac -t 4
+
+7. Пересоздать только отчёт из готовых данных:
+   python3 analysis/analyze.py --data build-local/out --res results
+   Для данных прежней сборки замените build-local/out на путь к её out/.
+
+8. Только сборка:
+   bash build.sh
+
+Не переносите кэш CMake и готовый calo с другого компьютера.
+Сборка создаётся в build-local/; исходники и макросы не изменяются.
+Чтобы выбрать другую папку: export BUILD_DIR="$HOME/SamplingCalo-school-build"
+Чтобы явно подключать окружение: export GEANT4_ENV=/реальный/путь/bin/geant4.sh

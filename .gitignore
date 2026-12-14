@@ -1,0 +1,16 @@
+/build-local/
+/build/
+/build-*/
+/dist/
+/out/
+/results/
+/env.local.sh
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+calo
+*.o
+*.log
+__pycache__/
+*.py[cod]

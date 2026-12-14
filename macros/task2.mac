@@ -1,0 +1,15 @@
+# =====================================================================
+#  task2.mac — пункт 2: геометрия 2 (5 см Fe + 1 см PbWO4), 15 и 30 ГэВ.
+#  (Геометрия 1 при 15 и 30 ГэВ уже посчитана в task1.mac.)
+# =====================================================================
+/control/verbose 2
+/run/initialize
+/control/alias nev 2000
+/run/printProgress 500
+
+/calo/absThickness 5 cm
+/calo/scintThickness 1 cm
+/run/reinitializeGeometry
+
+/control/alias geom g2
+/control/foreach run_one.mac E "15 30"
