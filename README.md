@@ -26,6 +26,7 @@ bash build.sh                 # собрать с нуля
 bash run.sh test.mac -t 2     # проверить моделирование
 bash run.sh                  # открыть визуализацию
 bash run_all.sh 2000          # все расчёты, таблицы и графики
+bash run_task1.sh 1000        # только пункт 1: e- и pi-, 15 ГэВ
 ```
 
 Запуск через `bash` работает и после распаковки ZIP, где права на исполнение
@@ -67,6 +68,13 @@ WITH_GEANT4_UIVIS=OFF bash run.sh test.mac -t 2
 Подробности ошибки `libG4digits_hits.so` и настройки: [GUIDE_RU.md](GUIDE_RU.md).
 
 ## Результаты
+
+`bash run_task1.sh 1000` выполняет только первый пункт: по 1000 событий e- и pi-
+при 15 ГэВ в первой геометрии. По умолчанию используется отдельная сборка
+`build-task1/`, отчёт — `results/task1/RESULTS.html`; доступны таблица максимумов,
+послойные и общая гистограммы. Для анализа уже готовых данных только первого
+пункта: `python3 analysis/analyze.py --data build-task1/out --res results/task1 --task1-only`.
+Если вы явно задали `BUILD_DIR`, скрипт использует его.
 
 Данные появляются в `build-local/out/`, журналы — в `build-local/`.
 Полный расчёт создаёт `results/RESULTS.html`, `results/RESULTS.md`, три таблицы PNG

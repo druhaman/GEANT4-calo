@@ -10,7 +10,7 @@ def main():
     files = [root / name for name in (
         ".gitattributes", ".gitignore", "CMakeLists.txt", "calo.cc",
         "README.md", "GUIDE_RU.md", "launch_commands.txt", "requirements.txt",
-        "env.local.sh.example", "setup_env.sh", "build.sh", "run.sh", "run_all.sh",
+        "env.local.sh.example", "setup_env.sh", "build.sh", "run.sh", "run_all.sh", "run_task1.sh",
         "analysis/analyze.py", "tools/package_source.py",
     )]
     for folder, pattern in (("src", "*.cc"), ("include", "*.hh"), ("macros", "*.mac")):

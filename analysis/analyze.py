@@ -169,17 +169,27 @@ th{background:#e5edf5}tbody tr:nth-child(even){background:#f4f7fa}img{max-width:
         f.write(document)
 
 
+def save_report(markdown, result_dir):
+    out = os.path.join(result_dir, "RESULTS.md")
+    with open(out, "w", encoding="utf-8") as stream:
+        stream.write("\n".join(markdown) + "\n")
+    write_visual_report(markdown, result_dir)
+    print(f"Готово: {os.path.join(result_dir, 'RESULTS.html')} (отчёт), {out}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default="out")
     ap.add_argument("--res", default="results")
+    ap.add_argument("--task1-only", action="store_true", help="Только пункт 1: геометрия 1, 15 ГэВ")
     a = ap.parse_args()
     os.makedirs(a.res, exist_ok=True)
     md = ["# Результаты моделирования сэмплинг-калориметра\n"]
     md.append("Сигнал калориметра = энергия, выделенная в сцинтилляторах (PbWO4). "
               "Все энергии в ГэВ. E_max в пункте 1 — наибольшее энерговыделение "
-              "среди всех событий. В пунктах 2 и 3 E* — центр гауссова фита пика; "
-              "σ — ширина гаусса, R = σ/E*.\n")
+              "среди всех событий. " +
+              ("" if a.task1_only else "В пунктах 2 и 3 E* — центр гауссова фита пика; "
+               "σ — ширина гаусса, R = σ/E*.") + "\n")
 
     # ======================= Пункт 1 =======================================
     md.append("## 1. Энерговыделение в слоях (геометрия 1, 15 ГэВ)\n")
@@ -244,6 +254,10 @@ def main():
               "для всех событий отдельно для электронов и пионов. Каждое событие "
               "даёт 10 значений «событие — слой»; нулевые значения также включены.\n")
     md.append("![Общее распределение по всем активным слоям](task1_all_layers.png)\n")
+
+    if a.task1_only:
+        save_report(md, a.res)
+        return
 
     # ======================= Пункт 2 =======================================
     md.append("## 2. Сигналы в калориметре, разрешение\n")
@@ -315,12 +329,7 @@ def main():
     fig.tight_layout(); fig.savefig(os.path.join(a.res, "task3_linearity.png"), dpi=120); plt.close(fig)
     md.append("\n![Линейность](task3_linearity.png)\n")
 
-    out = os.path.join(a.res, "RESULTS.md")
-    with open(out, "w", encoding="utf-8") as f:
-        f.write("\n".join(md) + "\n")
-    write_visual_report(md, a.res)
-    print(f"Готово: {os.path.join(a.res, 'RESULTS.html')} (отчёт), "
-          f"{out}, task1_table.png — task3_table.png (таблицы).")
+    save_report(md, a.res)
 
 
 if __name__ == "__main__":

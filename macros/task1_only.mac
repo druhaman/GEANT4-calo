@@ -1,0 +1,11 @@
+# Только пункт 1: геометрия 1, e- и pi-, 15 ГэВ.
+/control/verbose 0
+/control/alias nev 2000
+/run/initialize
+/run/printProgress 0
+/calo/absThickness 2 cm
+/calo/scintThickness 0.5 cm
+/run/reinitializeGeometry
+/control/alias geom g1
+/control/alias E 15
+/control/execute run_one.mac
